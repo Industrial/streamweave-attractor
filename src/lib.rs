@@ -32,4 +32,7 @@ pub mod types;
 pub use compiler::{compile_attractor_graph, validate_attractor_graph};
 pub use runner::{RunOptions, run_compiled_graph, run_streamweave_graph};
 pub use types::AttractorResult;
-pub use types::{AttractorGraph, AttractorNode, ExecutionState, NodeOutcome};
+pub use types::{
+  AttractorGraph, AttractorNode, ExecutionState, NodeOutcome, RunSummaryOutput,
+  run_summary_output_from_log,
+};

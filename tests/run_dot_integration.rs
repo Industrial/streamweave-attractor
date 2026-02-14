@@ -187,6 +187,80 @@ fn run_dot_prints_run_summary_after_pipeline() {
   );
 }
 
+/// run_dot --json on a minimal .dot prints a single JSON object with outcome, nodes_run, success_count, failed_count, started_at, finished_at (and duration_secs).
+#[test]
+fn run_dot_json_outputs_valid_json_with_expected_fields() {
+  let dir = tempfile::tempdir().expect("temp dir");
+  let path = dir.path().join("minimal.dot");
+  std::fs::write(
+    &path,
+    r#"digraph G {
+  graph [goal="json-test"]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  start -> exit
+}"#,
+  )
+  .expect("write dot");
+
+  let path_str = path.to_str().expect("path");
+  let out = run_run_dot(&["--json", path_str]);
+  assert!(
+    out.status.success(),
+    "run_dot --json should exit 0: stderr: {} stdout: {}",
+    String::from_utf8_lossy(&out.stderr),
+    String::from_utf8_lossy(&out.stdout)
+  );
+  let stdout = String::from_utf8_lossy(&out.stdout);
+  // Find the line that is the JSON object (cargo run may prefix output)
+  let json_line = stdout
+    .lines()
+    .find(|l| l.trim().starts_with('{') && l.contains("\"outcome\""))
+    .expect("stdout must contain a JSON object with outcome key");
+  let trimmed = json_line.trim();
+  let parsed: serde_json::Value = serde_json::from_str(trimmed).expect("stdout must be valid JSON");
+  let obj = parsed.as_object().expect("root must be a JSON object");
+  assert!(
+    obj.contains_key("outcome"),
+    "JSON must contain 'outcome': {}",
+    trimmed
+  );
+  assert_eq!(obj.get("outcome").and_then(|v| v.as_str()), Some("success"));
+  assert!(
+    obj.contains_key("nodes_run"),
+    "JSON must contain 'nodes_run': {}",
+    trimmed
+  );
+  assert!(
+    obj.contains_key("success_count"),
+    "JSON must contain 'success_count': {}",
+    trimmed
+  );
+  assert!(
+    obj.contains_key("failed_count"),
+    "JSON must contain 'failed_count': {}",
+    trimmed
+  );
+  assert!(
+    obj.contains_key("started_at"),
+    "JSON must contain 'started_at': {}",
+    trimmed
+  );
+  assert!(
+    obj.contains_key("finished_at"),
+    "JSON must contain 'finished_at': {}",
+    trimmed
+  );
+  assert_eq!(obj.get("nodes_run").and_then(|v| v.as_u64()), Some(2));
+  assert_eq!(obj.get("failed_count").and_then(|v| v.as_u64()), Some(0));
+  // Human summary must be suppressed (only the JSON line has our content; no "Nodes:" or "Pipeline completed")
+  assert!(
+    !stdout.contains("Nodes:") && !stdout.contains("Pipeline completed"),
+    "with --json, human summary must be suppressed: {}",
+    stdout
+  );
+}
+
 #[test]
 fn run_dot_execution_log_cli_writes_log_file() {
   let dir = tempfile::tempdir().expect("temp dir");

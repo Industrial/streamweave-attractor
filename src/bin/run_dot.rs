@@ -18,8 +18,8 @@ use std::path::PathBuf;
 use std::process;
 use std::time::Duration;
 use streamweave_attractor::{
-  AttractorResult, DEFAULT_STAGE_DIR, RunOptions, dot_parser, execution_log_io, run_compiled_graph,
-  validate_attractor_graph,
+  AttractorResult, DEFAULT_STAGE_DIR, RunOptions, RunSummaryOutput, dot_parser, execution_log_io,
+  run_compiled_graph, run_summary_output_from_log, validate_attractor_graph,
 };
 use tracing::info;
 use tracing_subscriber::{EnvFilter, fmt::format::FmtSpan};
@@ -88,6 +88,10 @@ struct Args {
   #[arg(long = "summary", default_value_t = false)]
   summary: bool,
 
+  /// Emit a single JSON object to stdout (outcome, nodes_run, success_count, failed_count, started_at, finished_at, duration_secs). Use with a run or with --summary. Suppresses human-readable summary.
+  #[arg(long = "json", default_value_t = false)]
+  json: bool,
+
   /// Path to the .dot workflow file
   #[arg(value_name = "path-to-dot-file")]
   dot_path: PathBuf,
@@ -155,6 +159,11 @@ async fn main() {
       }
     };
     let outcome = &log.final_status;
+    if args.json {
+      let out = run_summary_output_from_log(&log);
+      println!("{}", serde_json::to_string(&out).expect("RunSummaryOutput serialization"));
+      process::exit(if outcome == "success" { 0 } else { 1 });
+    }
     let step_count = log.steps.len();
     let duration_msg = match (log.started_at.as_str(), log.finished_at.as_deref()) {
       (start, Some(finish)) => {
@@ -272,6 +281,49 @@ async fn main() {
   let r = run_result.expect("pipeline error and timeout paths exit above");
 
   info!(status = ?r.last_outcome.status, nodes = ?r.completed_nodes, "pipeline completed");
+
+  if args.json {
+    let out: RunSummaryOutput = if let Some(ref s) = r.run_summary {
+      s.into()
+    } else if r.already_completed {
+      let log_path = run_dir.join(execution_log_io::EXECUTION_LOG_FILENAME);
+      match execution_log_io::load_execution_log(&log_path) {
+        Ok(log) => run_summary_output_from_log(&log),
+        Err(_) => RunSummaryOutput {
+          outcome: if format!("{:?}", r.last_outcome.status) == "Success" {
+            "success"
+          } else {
+            "fail"
+          }
+          .to_string(),
+          nodes_run: r.completed_nodes.len(),
+          success_count: r.completed_nodes.len(),
+          failed_count: 0,
+          started_at: String::new(),
+          finished_at: String::new(),
+          duration_secs: None,
+        },
+      }
+    } else {
+      RunSummaryOutput {
+        outcome: if format!("{:?}", r.last_outcome.status) == "Success" {
+          "success"
+        } else {
+          "fail"
+        }
+        .to_string(),
+        nodes_run: r.completed_nodes.len(),
+        success_count: r.completed_nodes.len(),
+        failed_count: 0,
+        started_at: String::new(),
+        finished_at: String::new(),
+        duration_secs: None,
+      }
+    };
+    println!("{}", serde_json::to_string(&out).expect("RunSummaryOutput serialization"));
+    process::exit(if out.outcome == "success" { 0 } else { 1 });
+  }
+
   if r.already_completed {
     println!("Pipeline already completed (execution log). Nothing to resume.");
   } else {
