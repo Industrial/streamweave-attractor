@@ -16,6 +16,45 @@ fn stage_path(stage_dir: Option<&Path>) -> std::path::PathBuf {
     .unwrap_or_else(|| std::path::PathBuf::from(crate::DEFAULT_STAGE_DIR))
 }
 
+/// Parses agent stdout as JSON: { "outcome": "success"|"fail", "context_updates": { ... } }.
+/// Returns Err on parse failure or missing/invalid outcome.
+pub(crate) fn parse_agent_json_response(stdout: &str) -> Result<NodeOutcome, String> {
+  let stdout = stdout.trim();
+  if stdout.is_empty() {
+    return Err("empty response".to_string());
+  }
+  let v: serde_json::Value = serde_json::from_str(stdout)
+    .map_err(|e| format!("invalid JSON: {}", e))?;
+  let outcome_str = v
+    .get("outcome")
+    .and_then(|o| o.as_str())
+    .ok_or("missing outcome field")?;
+  let is_success = match outcome_str.trim().to_lowercase().as_str() {
+    "success" | "partial_success" => true,
+    "fail" | "error" => false,
+    _ => return Err(format!("invalid outcome value: {}", outcome_str)),
+  };
+  let empty: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
+  let obj = v
+    .get("context_updates")
+    .and_then(|o| o.as_object())
+    .unwrap_or(&empty);
+  let mut context_updates = HashMap::new();
+  for (k, v) in obj {
+    if let Some(s) = v.as_str() {
+      context_updates.insert(k.clone(), s.to_string());
+    }
+  }
+  let mut outcome = if is_success {
+    NodeOutcome::success("agent completed")
+  } else {
+    NodeOutcome::error("agent reported outcome=fail")
+  };
+  outcome.context_updates = context_updates;
+  Ok(outcome)
+}
+
+
 /// Reads outcome.json and returns (outcome from file if present, context_updates).
 /// outcome: None = no file or no "outcome" field; Some(true) = success; Some(false) = fail/error.
 pub(crate) fn read_outcome_file(
