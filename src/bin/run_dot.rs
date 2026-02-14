@@ -31,8 +31,8 @@ use tracing_subscriber::{EnvFilter, fmt::format::FmtSpan};
 #[command(
   after_help = r#"Environment variables (override --agent-cmd and --stage-dir when set):
   ATTRACTOR_AGENT_CMD   Command for agent/codergen nodes (e.g. cursor-agent). When set, agent steps
-                        run this with prompt as stdin; outcome read from ATTRACTOR_STAGE_DIR.
-  ATTRACTOR_STAGE_DIR      Directory for outcome.json and staging (default: .attractor).
+                        run this with prompt as stdin; agent runs with stage dir.
+  ATTRACTOR_STAGE_DIR      Directory for staging (default: .attractor).
   ATTRACTOR_EXECUTION_LOG  Unset=off. 1 or true=write execution log to <stage_dir>/execution.log.json.
                            Any other value=path to execution log file. Overridden by --execution-log.
 
@@ -52,7 +52,7 @@ struct Args {
   #[arg(long, value_name = "CMD")]
   agent_cmd: Option<String>,
 
-  /// Directory for outcome.json and staging. Overridden by ATTRACTOR_STAGE_DIR if set. Default: .attractor
+  /// Directory for staging. Overridden by ATTRACTOR_STAGE_DIR if set. Default: .attractor
   #[arg(long, value_name = "DIR", default_value = DEFAULT_STAGE_DIR)]
   stage_dir: PathBuf,
 

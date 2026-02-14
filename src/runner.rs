@@ -62,7 +62,7 @@ pub struct RunOptions<'a> {
   pub resume_already_completed: bool,
   /// Command for agent/codergen nodes (e.g. cursor-agent). Required if the graph has codergen nodes.
   pub agent_cmd: Option<String>,
-  /// Directory for agent outcome.json and staging.
+  /// Directory for agent staging.
   pub stage_dir: Option<std::path::PathBuf>,
   /// If set, execution steps are recorded and written to this path as execution.log.json (on success and failure).
   pub execution_log_path: Option<std::path::PathBuf>,

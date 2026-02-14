@@ -33,8 +33,8 @@ Options (see `run_dot --help` for full usage): **`--agent-cmd`**, **`--stage-dir
 
 **Environment variables:**
 
-- **`ATTRACTOR_AGENT_CMD`** — Command for agent/codergen nodes (e.g. `cursor-agent`). When set, agent steps run this with the prompt as stdin; outcome is read from `ATTRACTOR_STAGE_DIR`.
-- **`ATTRACTOR_STAGE_DIR`** — Directory for agent `outcome.json` and staging (default: `.attractor`).
+- **`ATTRACTOR_AGENT_CMD`** — Command for agent/codergen nodes (e.g. `cursor-agent`). When set, agent steps run this with the prompt as stdin; agent runs with stage dir.
+- **`ATTRACTOR_STAGE_DIR`** — Directory for staging (default: `.attractor`).
 
 Example:
 

@@ -159,6 +159,38 @@ fn run_dot_execution_log_cli_writes_log_file() {
   assert_eq!(log["final_status"], "success");
 }
 
+
+#[test]
+fn run_dot_resume_cli_completes_from_execution_log() {
+  let dir = tempfile::tempdir().expect("temp dir");
+  let run_dir = dir.path();
+  let log_path = run_dir.join("execution.log.json");
+  let path = run_dir.join("minimal.dot");
+  std::fs::write(
+    &path,
+    r#"digraph G {
+  graph [goal="resume-cli"]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  start -> exit
+}"#,
+  )
+  .expect("write dot");
+
+  let path_str = path.to_str().expect("path");
+  let run_dir_str = run_dir.to_str().expect("run dir");
+  let log_path_str = log_path.to_str().expect("log path");
+
+  let out1 = run_run_dot(&["--run-dir", run_dir_str, "--execution-log", log_path_str, path_str]);
+  assert!(out1.status.success(), "first run should succeed: {}", String::from_utf8_lossy(&out1.stderr));
+  assert!(log_path.exists(), "execution log should exist");
+
+  let out2 = run_run_dot(&["--resume", run_dir_str, path_str]);
+  assert!(out2.status.success(), "resume run should succeed: {}", String::from_utf8_lossy(&out2.stderr));
+  let stdout = String::from_utf8_lossy(&out2.stdout);
+  assert!(stdout.contains("Nothing to resume") || stdout.contains("Pipeline completed"), "resume should report already completed or completed: {}", stdout);
+}
+
 #[test]
 fn run_dot_execution_log_cli_default_path_under_stage_dir() {
   let dir = tempfile::tempdir().expect("temp dir");
@@ -772,7 +804,6 @@ async fn tdd_codergen_error_path_graph_completes_within_timeout() {
 
 /// CodergenNode success path: agent_cmd that succeeds → node sends on out port.
 /// Downstream must see stream close; requires CodergenNode to drop out_tx after send.
-/// Uses a temp stage_dir so no leftover outcome.json (e.g. "outcome":"fail") is read.
 #[tokio::test]
 async fn tdd_codergen_success_path_graph_completes_within_timeout() {
   let stage_dir = tempfile::tempdir().expect("temp stage dir");
@@ -854,6 +885,50 @@ async fn codergen_json_response_success_path() {
   assert!(
     matches!(r.last_outcome.status, streamweave_attractor::types::OutcomeStatus::Success),
     "expected success when agent outputs outcome:success JSON, got {:?}",
+    r.last_outcome.status
+  );
+  assert!(r.completed_nodes.contains(&"fix".to_string()));
+}
+
+/// CodergenNode with agent that outputs JSON outcome=fail: parsed and routed to error port.
+#[tokio::test]
+async fn codergen_json_response_fail_path() {
+  let stage_dir = tempfile::tempdir().expect("temp stage dir");
+  let json_path = stage_dir.path().join("out.json");
+  std::fs::write(&json_path, r#"{"outcome":"fail","context_updates":{}}"#).expect("write json");
+  let dot = r#"
+    digraph TddJsonFail {
+      graph [goal="codergen JSON fail"]
+      start [shape=Mdiamond]
+      exit [shape=Msquare]
+      fix [label="Fix"]
+      start -> fix
+      fix -> exit [condition="outcome=success"]
+      fix -> exit [condition="outcome=fail"]
+    }
+  "#;
+  let ast = streamweave_attractor::dot_parser::parse_dot(dot).expect("parse dot");
+  let agent_cmd = format!("cat {}", json_path.display());
+  let result = tokio::time::timeout(
+    GRAPH_COMPLETION_TIMEOUT,
+    streamweave_attractor::run_compiled_graph(
+      &ast,
+      streamweave_attractor::RunOptions {
+        run_dir: None,
+        resume_state: None,
+        resume_already_completed: false,
+        agent_cmd: Some(agent_cmd),
+        stage_dir: Some(stage_dir.path().to_path_buf()),
+        execution_log_path: None,
+      },
+    ),
+  )
+  .await;
+  assert!(result.is_ok(), "graph must complete");
+  let r = result.unwrap().expect("run_compiled_graph");
+  assert!(
+    matches!(r.last_outcome.status, streamweave_attractor::types::OutcomeStatus::Error),
+    "expected error when agent outputs outcome:fail JSON, got {:?}",
     r.last_outcome.status
   );
   assert!(r.completed_nodes.contains(&"fix".to_string()));

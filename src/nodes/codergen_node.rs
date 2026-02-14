@@ -22,7 +22,7 @@ pub struct CodergenNode {
   prompt: String,
   /// Agent command (e.g. cursor-agent). Required.
   agent_cmd: Option<String>,
-  /// Stage directory for outcome.json.
+  /// Stage directory for agent run.
   stage_dir: Option<std::path::PathBuf>,
 }
 
