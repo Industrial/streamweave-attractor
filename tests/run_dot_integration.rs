@@ -212,6 +212,60 @@ fn run_dot_resume_cli_completes_from_execution_log() {
 }
 
 #[test]
+fn run_dot_summary_prints_outcome_step_count_duration() {
+  let dir = tempfile::tempdir().expect("temp dir");
+  let run_dir = dir.path();
+  let log_path = run_dir.join("execution.log.json");
+  let path = run_dir.join("minimal.dot");
+  std::fs::write(
+    &path,
+    r#"digraph G {
+  graph [goal="summary-test"]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  start -> exit
+}"#,
+  )
+  .expect("write dot");
+
+  let path_str = path.to_str().expect("path");
+  let run_dir_str = run_dir.to_str().expect("run dir");
+  let log_path_str = log_path.to_str().expect("log path");
+
+  let out_run = run_run_dot(&[
+    "--run-dir",
+    run_dir_str,
+    "--execution-log",
+    log_path_str,
+    path_str,
+  ]);
+  assert!(
+    out_run.status.success(),
+    "run should succeed: {}",
+    String::from_utf8_lossy(&out_run.stderr)
+  );
+  assert!(log_path.exists(), "execution log should exist");
+
+  let out_summary = run_run_dot(&["--summary", "--run-dir", run_dir_str, path_str]);
+  assert!(
+    out_summary.status.success(),
+    "summary should exit 0 for success run: {}",
+    String::from_utf8_lossy(&out_summary.stderr)
+  );
+  let stdout = String::from_utf8_lossy(&out_summary.stdout);
+  assert!(
+    stdout.contains("outcome: success"),
+    "stdout should contain outcome: success: {}",
+    stdout
+  );
+  assert!(
+    stdout.contains("steps:") && stdout.contains("duration:"),
+    "stdout should contain steps and duration: {}",
+    stdout
+  );
+}
+
+#[test]
 fn run_dot_execution_log_cli_default_path_under_stage_dir() {
   let dir = tempfile::tempdir().expect("temp dir");
   let stage = dir.path().join("stage");
@@ -418,7 +472,12 @@ fn run_dot_timeout_exits_124() {
     String::from_utf8_lossy(&out.stderr)
   );
   let code = out.status.code();
-  assert_eq!(code, Some(124), "expected exit code 124 on timeout; stderr: {}", String::from_utf8_lossy(&out.stderr));
+  assert_eq!(
+    code,
+    Some(124),
+    "expected exit code 124 on timeout; stderr: {}",
+    String::from_utf8_lossy(&out.stderr)
+  );
   let stderr = String::from_utf8_lossy(&out.stderr);
   assert!(
     stderr.contains("timed out") || stderr.contains("timeout"),

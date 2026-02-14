@@ -40,6 +40,7 @@ use tracing_subscriber::{EnvFilter, fmt::format::FmtSpan};
 Run state (execution log only):
   --run-dir DIR   Run directory; with --execution-log, log is written to DIR/execution.log.json.
   --resume DIR    Resume from DIR/execution.log.json (same .dot file).
+  --summary       Print summary of last run from execution log (outcome, step count, duration). Use with optional --run-dir.
 
   --timeout SECS  Maximum run time in seconds; on timeout exit with 124.
 
@@ -79,6 +80,10 @@ struct Args {
   /// Maximum run time in seconds. If exceeded, exit with 124.
   #[arg(long, value_name = "SECS")]
   timeout: Option<u64>,
+
+  /// Print a short summary of the last run from an execution log (outcome, step count, duration). Uses --run-dir or default stage dir. Does not run the pipeline.
+  #[arg(long = "summary", default_value_t = false)]
+  summary: bool,
 
   /// Path to the .dot workflow file
   #[arg(value_name = "path-to-dot-file")]
@@ -132,6 +137,42 @@ async fn main() {
     });
 
   info!(agent_cmd = ?agent_cmd, stage_dir = %stage_dir.display(), run_dir = %run_dir.display(), resume = args.resume.is_some(), execution_log_path = ?execution_log_path, "options (env or flags)");
+
+  if args.summary {
+    let log_path = run_dir.join(execution_log_io::EXECUTION_LOG_FILENAME);
+    let log = match execution_log_io::load_execution_log(&log_path) {
+      Ok(l) => l,
+      Err(e) => {
+        eprintln!(
+          "Error loading execution log from {}: {}",
+          log_path.display(),
+          e
+        );
+        process::exit(1);
+      }
+    };
+    let outcome = &log.final_status;
+    let step_count = log.steps.len();
+    let duration_msg = match (log.started_at.as_str(), log.finished_at.as_deref()) {
+      (start, Some(finish)) => {
+        match (
+          chrono::DateTime::parse_from_rfc3339(start),
+          chrono::DateTime::parse_from_rfc3339(finish),
+        ) {
+          (Ok(t0), Ok(t1)) => {
+            let d = t1.signed_duration_since(t0);
+            format!("{}s", d.num_seconds())
+          }
+          _ => "unknown".to_string(),
+        }
+      }
+      _ => "incomplete (no finished_at)".to_string(),
+    };
+    println!("outcome: {}", outcome);
+    println!("steps: {}", step_count);
+    println!("duration: {}", duration_msg);
+    process::exit(if outcome == "success" { 0 } else { 1 });
+  }
 
   let path = &args.dot_path;
   let dot = match fs::read_to_string(path) {
