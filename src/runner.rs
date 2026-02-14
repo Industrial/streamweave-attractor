@@ -54,11 +54,11 @@ pub async fn run_streamweave_graph(
 
 /// Options for [run_compiled_graph].
 pub struct RunOptions<'a> {
-  /// If set, used to derive execution log path when [execution_log_path] is set (e.g. run_dir/execution.log.json).
+  /// If set, used to derive execution log path when [Self::execution_log_path] is set (e.g. run_dir/execution.log.json).
   pub run_dir: Option<&'a Path>,
   /// If set, run resumes from this state (from execution log only, no checkpoint.json).
   pub resume_state: Option<ResumeState>,
-  /// When true and [resume_state] is set, skip running and return already_completed (e.g. from execution log with finished_at).
+  /// When true and [Self::resume_state] is set, skip running and return already_completed (e.g. from execution log with finished_at).
   pub resume_already_completed: bool,
   /// Command for agent/codergen nodes (e.g. cursor-agent). Required if the graph has codergen nodes.
   pub agent_cmd: Option<String>,

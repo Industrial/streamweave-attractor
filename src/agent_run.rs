@@ -14,8 +14,8 @@ pub(crate) fn parse_agent_json_response(stdout: &str) -> Result<NodeOutcome, Str
   if stdout.is_empty() {
     return Err("empty response".to_string());
   }
-  let v: serde_json::Value = serde_json::from_str(stdout)
-    .map_err(|e| format!("invalid JSON: {}", e))?;
+  let v: serde_json::Value =
+    serde_json::from_str(stdout).map_err(|e| format!("invalid JSON: {}", e))?;
   let outcome_str = v
     .get("outcome")
     .and_then(|o| o.as_str())
@@ -85,10 +85,10 @@ pub(crate) fn run_agent(
       match child.wait() {
         Ok(status) => {
           let stdout_trim = stdout.trim();
-          if !stdout_trim.is_empty() {
-            if let Ok(outcome) = parse_agent_json_response(stdout_trim) {
-              return outcome;
-            }
+          if !stdout_trim.is_empty()
+            && let Ok(outcome) = parse_agent_json_response(stdout_trim)
+          {
+            return outcome;
           }
           if status.success() {
             NodeOutcome::success("agent completed")

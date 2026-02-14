@@ -92,7 +92,10 @@ fn run_dot_dry_run_invalid_dot_exits_1() {
   assert!(!out.status.success());
   let stderr = String::from_utf8_lossy(&out.stderr);
   assert!(
-    stderr.contains("Error") || stderr.contains("error") || stderr.contains("parsing") || stderr.contains("DOT"),
+    stderr.contains("Error")
+      || stderr.contains("error")
+      || stderr.contains("parsing")
+      || stderr.contains("DOT"),
     "stderr: {}",
     stderr
   );
@@ -159,7 +162,6 @@ fn run_dot_execution_log_cli_writes_log_file() {
   assert_eq!(log["final_status"], "success");
 }
 
-
 #[test]
 fn run_dot_resume_cli_completes_from_execution_log() {
   let dir = tempfile::tempdir().expect("temp dir");
@@ -181,14 +183,32 @@ fn run_dot_resume_cli_completes_from_execution_log() {
   let run_dir_str = run_dir.to_str().expect("run dir");
   let log_path_str = log_path.to_str().expect("log path");
 
-  let out1 = run_run_dot(&["--run-dir", run_dir_str, "--execution-log", log_path_str, path_str]);
-  assert!(out1.status.success(), "first run should succeed: {}", String::from_utf8_lossy(&out1.stderr));
+  let out1 = run_run_dot(&[
+    "--run-dir",
+    run_dir_str,
+    "--execution-log",
+    log_path_str,
+    path_str,
+  ]);
+  assert!(
+    out1.status.success(),
+    "first run should succeed: {}",
+    String::from_utf8_lossy(&out1.stderr)
+  );
   assert!(log_path.exists(), "execution log should exist");
 
   let out2 = run_run_dot(&["--resume", run_dir_str, path_str]);
-  assert!(out2.status.success(), "resume run should succeed: {}", String::from_utf8_lossy(&out2.stderr));
+  assert!(
+    out2.status.success(),
+    "resume run should succeed: {}",
+    String::from_utf8_lossy(&out2.stderr)
+  );
   let stdout = String::from_utf8_lossy(&out2.stdout);
-  assert!(stdout.contains("Nothing to resume") || stdout.contains("Pipeline completed"), "resume should report already completed or completed: {}", stdout);
+  assert!(
+    stdout.contains("Nothing to resume") || stdout.contains("Pipeline completed"),
+    "resume should report already completed or completed: {}",
+    stdout
+  );
 }
 
 #[test]
@@ -883,7 +903,10 @@ async fn codergen_json_response_success_path() {
   assert!(result.is_ok(), "graph must complete");
   let r = result.unwrap().expect("run_compiled_graph");
   assert!(
-    matches!(r.last_outcome.status, streamweave_attractor::types::OutcomeStatus::Success),
+    matches!(
+      r.last_outcome.status,
+      streamweave_attractor::types::OutcomeStatus::Success
+    ),
     "expected success when agent outputs outcome:success JSON, got {:?}",
     r.last_outcome.status
   );
@@ -927,13 +950,15 @@ async fn codergen_json_response_fail_path() {
   assert!(result.is_ok(), "graph must complete");
   let r = result.unwrap().expect("run_compiled_graph");
   assert!(
-    matches!(r.last_outcome.status, streamweave_attractor::types::OutcomeStatus::Error),
+    matches!(
+      r.last_outcome.status,
+      streamweave_attractor::types::OutcomeStatus::Error
+    ),
     "expected error when agent outputs outcome:fail JSON, got {:?}",
     r.last_outcome.status
   );
   assert!(r.completed_nodes.contains(&"fix".to_string()));
 }
-
 
 /// ExecNode error path: command fails → node sends on error port.
 /// Same assumption: sender for the used port must be dropped so graph completes.

@@ -4,7 +4,8 @@ use crate::agent_run::parse_agent_json_response;
 
 #[test]
 fn parse_agent_json_response_success() {
-  let out = parse_agent_json_response(r#"{"outcome":"success","context_updates":{"k":"v"}}"#).unwrap();
+  let out =
+    parse_agent_json_response(r#"{"outcome":"success","context_updates":{"k":"v"}}"#).unwrap();
   assert!(matches!(out.status, crate::types::OutcomeStatus::Success));
   assert_eq!(out.context_updates.get("k").map(String::as_str), Some("v"));
 }
