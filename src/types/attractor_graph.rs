@@ -11,7 +11,6 @@ pub struct AttractorGraph {
   pub goal: String,
   pub nodes: HashMap<String, AttractorNode>,
   pub edges: Vec<AttractorEdge>,
-  pub default_max_nodes: u32,
 }
 
 impl AttractorGraph {

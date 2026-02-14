@@ -7,6 +7,7 @@ use std::collections::HashMap;
 mod attractor_edge;
 #[cfg(test)]
 mod attractor_edge_test;
+mod attractor_result;
 mod attractor_graph;
 #[cfg(test)]
 mod attractor_graph_test;
@@ -31,6 +32,7 @@ mod resume_state;
 mod resume_state_test;
 
 pub use attractor_edge::AttractorEdge;
+pub use attractor_result::AttractorResult;
 pub use attractor_graph::AttractorGraph;
 pub use attractor_node::AttractorNode;
 pub use execution_log::{ExecutionLog, ExecutionStepEntry};

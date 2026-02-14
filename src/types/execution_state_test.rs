@@ -24,7 +24,6 @@ fn graph_with_nodes(nodes: Vec<AttractorNode>) -> AttractorGraph {
     goal: "test".to_string(),
     nodes: nodes_map,
     edges: vec![],
-    default_max_nodes: 50,
   }
 }
 

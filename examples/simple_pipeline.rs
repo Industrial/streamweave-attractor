@@ -28,7 +28,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: None,
-      max_nodes_override: None,
     },
   )
   .await?;

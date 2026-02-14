@@ -1,19 +1,16 @@
 //! Compiled graph runner: compile AttractorGraph to StreamWeave graph and run it.
 //!
 //! - [run_streamweave_graph]: run a compiled graph (one trigger in, first output out).
-//! - [run_compiled_graph]: compile AST then run, return [crate::nodes::execution_loop::AttractorResult].
+//! - [run_compiled_graph]: compile AST then run, return [AttractorResult].
 
-use crate::execution_log_io::{
-  load_execution_log, resume_state_from_log, write_execution_log_partial,
+use crate::types::{
+  AttractorGraph, AttractorResult, ExecutionLog, GraphPayload, NodeOutcome, OutcomeStatus,
+  ResumeState,
 };
-use crate::nodes::execution_loop::AttractorResult;
-use crate::nodes::execution_loop::{RunLoopResult, run_execution_loop_once};
-use crate::nodes::init_context::{create_initial_state, create_initial_state_from_resume_state};
-use crate::types::{AttractorGraph, ExecutionLog, GraphPayload, NodeOutcome, ResumeState};
+use crate::execution_log_io::{load_execution_log, resume_state_from_log};
 use std::path::Path;
 use std::sync::Arc;
 use tracing::instrument;
-
 /// Runs a compiled StreamWeave graph: feeds one trigger into the "input" port,
 /// runs until the graph produces output on the "output" port, then returns the first output item.
 ///
@@ -64,19 +61,8 @@ pub struct RunOptions<'a> {
   pub agent_cmd: Option<String>,
   /// Directory for agent staging.
   pub stage_dir: Option<std::path::PathBuf>,
-  /// If set, execution steps are recorded and written to this path as execution.log.json (on success and failure).
+  /// If set, execution log is written to this path after the run (success or failure).
   pub execution_log_path: Option<std::path::PathBuf>,
-  /// When set, overrides the graph's default_max_nodes (execution loop iteration cap). Used by run_dot --max-nodes.
-  pub max_nodes_override: Option<u32>,
-}
-
-/// Returns a graph with default_max_nodes overridden when `max_nodes_override` is Some.
-fn apply_max_nodes_override(ast: &AttractorGraph, max_nodes_override: Option<u32>) -> AttractorGraph {
-  let mut graph = ast.clone();
-  if let Some(n) = max_nodes_override {
-    graph.default_max_nodes = n;
-  }
-  graph
 }
 
 /// Writes execution.log.json to the given path (on both success and failure).
@@ -105,23 +91,18 @@ fn write_execution_log(
 
 /// Compiles the Attractor graph to a StreamWeave graph, runs it, and returns an [AttractorResult].
 /// Uses [crate::compile_attractor_graph]. Initial context includes the graph goal.
-/// When [RunOptions::execution_log_path] is set, runs via the execution loop and writes execution.log.json.
+/// When [RunOptions::execution_log_path] is set, writes execution.log.json to that path after the run.
 #[instrument(level = "trace", skip(ast, options))]
 pub async fn run_compiled_graph(
   ast: &AttractorGraph,
   options: RunOptions<'_>,
 ) -> Result<AttractorResult, String> {
-  // When execution_log_path is set, load log at start; it is the single source of truth for already_completed and resume.
-  // Sync path: we do not write checkpoint.json; execution log is the only persisted state.
+  // When execution_log_path is set and log already has finished_at, return already_completed (e.g. second run).
   if let Some(ref log_path) = options.execution_log_path {
-    let exit_id = ast
-      .find_exit()
-      .map(|n| n.id.clone())
-      .ok_or("missing exit node")?;
-
-    let (started_at, goal, mut state) = match load_execution_log(log_path) {
-      Ok(log) => {
-        if let Some(from_log) = resume_state_from_log(&log, Some(exit_id.as_str())) {
+    if let Ok(log) = load_execution_log(log_path) {
+      if log.finished_at.is_some() {
+        let exit_id = ast.find_exit().map(|n| n.id.as_str());
+        if let Some(from_log) = resume_state_from_log(&log, exit_id) {
           if from_log.already_completed {
             return Ok(AttractorResult {
               last_outcome: NodeOutcome::success("Exit"),
@@ -130,72 +111,12 @@ pub async fn run_compiled_graph(
               already_completed: true,
             });
           }
-          let resume_state = from_log.resume_state;
-          let graph = apply_max_nodes_override(ast, options.max_nodes_override);
-          (
-            log.started_at.clone(),
-            log.goal.clone(),
-            create_initial_state_from_resume_state(graph, &resume_state, Some(log.steps)),
-          )
-        } else {
-          let graph = apply_max_nodes_override(ast, options.max_nodes_override);
-          (
-            chrono::Utc::now().to_rfc3339(),
-            ast.goal.clone(),
-            create_initial_state(graph, Some(vec![])),
-          )
         }
-      }
-      Err(_) => {
-        let graph = apply_max_nodes_override(ast, options.max_nodes_override);
-        (
-          chrono::Utc::now().to_rfc3339(),
-          ast.goal.clone(),
-          match &options.resume_state {
-            Some(st) => create_initial_state_from_resume_state(graph, st, Some(vec![])),
-            None => create_initial_state(graph, Some(vec![])),
-          },
-        )
-      }
-    };
-
-    let mut after_step = |st: &crate::types::ExecutionState| {
-      let log = ExecutionLog {
-        version: 1,
-        goal: goal.clone(),
-        started_at: started_at.clone(),
-        finished_at: None,
-        final_status: "in_progress".to_string(),
-        completed_nodes: st.completed_nodes.clone(),
-        steps: st.step_log.clone().unwrap_or_default(),
-      };
-      write_execution_log_partial(log_path, &log).map_err(|e| e.to_string())
-    };
-    match run_execution_loop_once(&mut state, Some(&mut after_step)) {
-      RunLoopResult::Ok(result) => {
-        let steps = state.step_log.unwrap_or_default();
-        write_execution_log(
-          log_path,
-          &goal,
-          &started_at,
-          "success",
-          &result.completed_nodes,
-          steps,
-        )?;
-        // Sync path: execution log is the only persisted state; no checkpoint.json.
-        return Ok(result);
-      }
-      RunLoopResult::Err(e) => {
-        let steps = state.step_log.unwrap_or_default();
-        let completed = state.completed_nodes.clone();
-        write_execution_log(log_path, &goal, &started_at, "error", &completed, steps)?;
-        // Sync path: execution log is the only persisted state; no checkpoint.json.
-        return Err(e);
       }
     }
   }
 
-  // When execution_log_path is not set, optional early return from explicit resume_state.
+  // Optional early return from explicit resume_state.
   if let Some(ref st) = options.resume_state {
     let exit_id = ast
       .find_exit()
@@ -203,9 +124,13 @@ pub async fn run_compiled_graph(
       .ok_or("missing exit node")?;
     let at_exit = st.current_node_id == exit_id;
     if options.resume_already_completed || at_exit {
+      let mut completed = st.completed_nodes.clone();
+      if !completed.contains(&exit_id) {
+        completed.push(exit_id);
+      }
       return Ok(AttractorResult {
         last_outcome: NodeOutcome::success("Exit"),
-        completed_nodes: st.completed_nodes.clone(),
+        completed_nodes: completed,
         context: st.context.clone(),
         already_completed: true,
       });
@@ -216,6 +141,7 @@ pub async fn run_compiled_graph(
     .stage_dir
     .as_deref()
     .or_else(|| Some(std::path::Path::new(crate::DEFAULT_STAGE_DIR)));
+  let started_at = chrono::Utc::now().to_rfc3339();
   let entry_node_id = options
     .resume_state
     .as_ref()
@@ -296,12 +222,29 @@ pub async fn run_compiled_graph(
       )
     });
 
-  // Run state is persisted only via execution_log_path (execution.log.json).
-
-  Ok(AttractorResult {
-    last_outcome,
-    completed_nodes,
-    context,
+  let result = AttractorResult {
+    last_outcome: last_outcome.clone(),
+    completed_nodes: completed_nodes.clone(),
+    context: context.clone(),
     already_completed: false,
-  })
+  };
+  if let Some(ref log_path) = options.execution_log_path {
+    // use started_at from start of run
+    let status = if last_outcome.status == OutcomeStatus::Success
+      || last_outcome.status == OutcomeStatus::PartialSuccess
+    {
+      "success"
+    } else {
+      "error"
+    };
+    let _ = write_execution_log(
+      log_path,
+      &ast.goal,
+      &started_at,
+      status,
+      &completed_nodes,
+      vec![],
+    );
+  }
+  Ok(result)
 }

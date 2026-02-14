@@ -51,7 +51,7 @@ Examples:
   run_dot --stage-dir /tmp/stage examples/workflows/pre-push.dot
   run_dot --execution-log /tmp/execution.log.json examples/workflows/pre-push.dot
   run_dot --timeout 300 examples/workflows/pre-push.dot
-  run_dot --max-nodes 1 examples/workflows/pre-push.dot"#
+  "#
 )]
 struct Args {
   /// Command for agent/codergen nodes (e.g. cursor-agent). Overridden by ATTRACTOR_AGENT_CMD if set.
@@ -82,9 +82,6 @@ struct Args {
   #[arg(long, value_name = "SECS")]
   timeout: Option<u64>,
 
-  /// Maximum number of node steps (execution loop cap). Overrides graph default_max_nodes from .dot when set. Useful for CI or one-off runs.
-  #[arg(long = "max-nodes", value_name = "N")]
-  max_nodes: Option<u32>,
 
   /// Print a short summary of the last run from an execution log (outcome, step count, duration). Uses --run-dir or default stage dir. Does not run the pipeline.
   #[arg(long = "summary", default_value_t = false)]
@@ -244,7 +241,6 @@ async fn main() {
     agent_cmd,
     stage_dir: Some(stage_dir),
     execution_log_path,
-    max_nodes_override: args.max_nodes,
   };
 
   let run_future = run_compiled_graph(&ast, options);

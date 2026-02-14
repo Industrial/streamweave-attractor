@@ -30,7 +30,6 @@ fn empty_graph() -> AttractorGraph {
     goal: "test".to_string(),
     nodes: HashMap::new(),
     edges: vec![],
-    default_max_nodes: 50,
   }
 }
 

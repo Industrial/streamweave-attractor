@@ -30,6 +30,6 @@ mod runner_test;
 pub mod types;
 
 pub use compiler::{compile_attractor_graph, validate_attractor_graph};
-pub use nodes::AttractorResult;
+pub use types::AttractorResult;
 pub use runner::{RunOptions, run_compiled_graph, run_streamweave_graph};
 pub use types::{AttractorGraph, AttractorNode, ExecutionState, NodeOutcome};
