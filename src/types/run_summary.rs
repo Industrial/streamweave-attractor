@@ -18,10 +18,12 @@ pub struct RunSummary {
 impl RunSummary {
   /// Duration in seconds (from started_at to finished_at). Returns None if parsing fails.
   pub fn duration_secs(&self) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(&self.started_at).ok().and_then(|t0| {
-      chrono::DateTime::parse_from_rfc3339(&self.finished_at)
-        .ok()
-        .map(|t1| t1.signed_duration_since(t0).num_seconds())
-    })
+    chrono::DateTime::parse_from_rfc3339(&self.started_at)
+      .ok()
+      .and_then(|t0| {
+        chrono::DateTime::parse_from_rfc3339(&self.finished_at)
+          .ok()
+          .map(|t1| t1.signed_duration_since(t0).num_seconds())
+      })
   }
 }

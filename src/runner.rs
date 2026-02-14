@@ -100,19 +100,21 @@ pub async fn run_compiled_graph(
   // When execution_log_path is set and log already has finished_at, return already_completed (e.g. second run).
   if let Some(ref log_path) = options.execution_log_path
     && let Ok(log) = load_execution_log(log_path)
-      && log.finished_at.is_some() {
-        let exit_id = ast.find_exit().map(|n| n.id.as_str());
-        if let Some(from_log) = resume_state_from_log(&log, exit_id)
-          && from_log.already_completed {
-            return Ok(AttractorResult {
-              last_outcome: NodeOutcome::success("Exit"),
-              completed_nodes: from_log.resume_state.completed_nodes.clone(),
-              context: from_log.resume_state.context.clone(),
-              already_completed: true,
-              run_summary: None,
-            });
-          }
-      }
+    && log.finished_at.is_some()
+  {
+    let exit_id = ast.find_exit().map(|n| n.id.as_str());
+    if let Some(from_log) = resume_state_from_log(&log, exit_id)
+      && from_log.already_completed
+    {
+      return Ok(AttractorResult {
+        last_outcome: NodeOutcome::success("Exit"),
+        completed_nodes: from_log.resume_state.completed_nodes.clone(),
+        context: from_log.resume_state.context.clone(),
+        already_completed: true,
+        run_summary: None,
+      });
+    }
+  }
 
   // Optional early return from explicit resume_state.
   if let Some(ref st) = options.resume_state {
@@ -226,10 +228,7 @@ pub async fn run_compiled_graph(
     OutcomeStatus::Success | OutcomeStatus::PartialSuccess | OutcomeStatus::Retry => {
       (completed_nodes.len(), 0)
     }
-    OutcomeStatus::Error => (
-      completed_nodes.len().saturating_sub(1),
-      1,
-    ),
+    OutcomeStatus::Error => (completed_nodes.len().saturating_sub(1), 1),
   };
   let run_summary = RunSummary {
     nodes_run: completed_nodes.len(),
