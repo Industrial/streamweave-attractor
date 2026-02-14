@@ -7,13 +7,13 @@ use std::collections::HashMap;
 mod attractor_edge;
 #[cfg(test)]
 mod attractor_edge_test;
-mod attractor_result;
 mod attractor_graph;
 #[cfg(test)]
 mod attractor_graph_test;
 mod attractor_node;
 #[cfg(test)]
 mod attractor_node_test;
+mod attractor_result;
 mod execution_log;
 mod execution_state;
 #[cfg(test)]
@@ -30,17 +30,19 @@ mod outcome_status_test;
 mod resume_state;
 #[cfg(test)]
 mod resume_state_test;
+mod run_summary;
 
 pub use attractor_edge::AttractorEdge;
-pub use attractor_result::AttractorResult;
 pub use attractor_graph::AttractorGraph;
 pub use attractor_node::AttractorNode;
+pub use attractor_result::AttractorResult;
 pub use execution_log::{ExecutionLog, ExecutionStepEntry};
 pub use execution_state::ExecutionState;
 pub use graph_payload::GraphPayload;
 pub use node_outcome::NodeOutcome;
 pub use outcome_status::OutcomeStatus;
 pub use resume_state::ResumeState;
+pub use run_summary::RunSummary;
 
 /// Key-value context shared across the pipeline run.
 pub type RunContext = HashMap<String, String>;

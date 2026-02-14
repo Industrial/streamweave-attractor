@@ -3,11 +3,11 @@
 //! - [run_streamweave_graph]: run a compiled graph (one trigger in, first output out).
 //! - [run_compiled_graph]: compile AST then run, return [AttractorResult].
 
+use crate::execution_log_io::{load_execution_log, resume_state_from_log};
 use crate::types::{
   AttractorGraph, AttractorResult, ExecutionLog, GraphPayload, NodeOutcome, OutcomeStatus,
-  ResumeState,
+  ResumeState, RunSummary,
 };
-use crate::execution_log_io::{load_execution_log, resume_state_from_log};
 use std::path::Path;
 use std::sync::Arc;
 use tracing::instrument;
@@ -98,23 +98,21 @@ pub async fn run_compiled_graph(
   options: RunOptions<'_>,
 ) -> Result<AttractorResult, String> {
   // When execution_log_path is set and log already has finished_at, return already_completed (e.g. second run).
-  if let Some(ref log_path) = options.execution_log_path {
-    if let Ok(log) = load_execution_log(log_path) {
-      if log.finished_at.is_some() {
+  if let Some(ref log_path) = options.execution_log_path
+    && let Ok(log) = load_execution_log(log_path)
+      && log.finished_at.is_some() {
         let exit_id = ast.find_exit().map(|n| n.id.as_str());
-        if let Some(from_log) = resume_state_from_log(&log, exit_id) {
-          if from_log.already_completed {
+        if let Some(from_log) = resume_state_from_log(&log, exit_id)
+          && from_log.already_completed {
             return Ok(AttractorResult {
               last_outcome: NodeOutcome::success("Exit"),
               completed_nodes: from_log.resume_state.completed_nodes.clone(),
               context: from_log.resume_state.context.clone(),
               already_completed: true,
+              run_summary: None,
             });
           }
-        }
       }
-    }
-  }
 
   // Optional early return from explicit resume_state.
   if let Some(ref st) = options.resume_state {
@@ -133,6 +131,7 @@ pub async fn run_compiled_graph(
         completed_nodes: completed,
         context: st.context.clone(),
         already_completed: true,
+        run_summary: None,
       });
     }
   }
@@ -222,11 +221,29 @@ pub async fn run_compiled_graph(
       )
     });
 
+  let finished_at = chrono::Utc::now().to_rfc3339();
+  let (success_count, failed_count) = match last_outcome.status {
+    OutcomeStatus::Success | OutcomeStatus::PartialSuccess | OutcomeStatus::Retry => {
+      (completed_nodes.len(), 0)
+    }
+    OutcomeStatus::Error => (
+      completed_nodes.len().saturating_sub(1),
+      1,
+    ),
+  };
+  let run_summary = RunSummary {
+    nodes_run: completed_nodes.len(),
+    success_count,
+    failed_count,
+    started_at: started_at.clone(),
+    finished_at: finished_at.clone(),
+  };
   let result = AttractorResult {
     last_outcome: last_outcome.clone(),
     completed_nodes: completed_nodes.clone(),
     context: context.clone(),
     already_completed: false,
+    run_summary: Some(run_summary),
   };
   if let Some(ref log_path) = options.execution_log_path {
     // use started_at from start of run

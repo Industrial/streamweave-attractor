@@ -28,7 +28,6 @@ pub fn parse_dot(source: &str) -> Result<AttractorGraph, String> {
     goal: String::new(),
     nodes: HashMap::new(),
     edges: Vec::new(),
-    
   };
   let mut remaining = rest.trim();
   while !remaining.is_empty() && !remaining.starts_with('}') {
@@ -131,6 +130,7 @@ fn parse_statement<'a>(mut s: &'a str, graph: &mut AttractorGraph) -> Result<&'a
   Ok(rest.trim_start().trim_start_matches(';'))
 }
 
+/// Applies graph-level DOT attributes (e.g. `goal`) to the given [`AttractorGraph`].
 #[instrument(level = "trace", skip(attrs, graph))]
 pub(crate) fn apply_graph_attrs(attrs: &[(String, String)], graph: &mut AttractorGraph) {
   for (k, v) in attrs {
@@ -140,6 +140,7 @@ pub(crate) fn apply_graph_attrs(attrs: &[(String, String)], graph: &mut Attracto
   }
 }
 
+/// Parses a `graph [key=value,...]` block and applies attributes to `graph`; returns the remainder.
 #[instrument(level = "trace", skip(graph))]
 fn parse_graph_attrs<'a>(mut s: &'a str, graph: &mut AttractorGraph) -> Result<&'a str, String> {
   s = s["graph".len()..].trim_start();

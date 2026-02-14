@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use super::NodeOutcome;
+use super::{NodeOutcome, RunSummary};
 
 /// Final result of running an Attractor pipeline.
 #[derive(Clone)]
@@ -15,4 +15,6 @@ pub struct AttractorResult {
   pub context: HashMap<String, String>,
   /// True when --resume was used and the execution log indicated already at exit (no work done).
   pub already_completed: bool,
+  /// Per-run summary (nodes run, success/fail counts, duration). None when already_completed or when not running.
+  pub run_summary: Option<RunSummary>,
 }

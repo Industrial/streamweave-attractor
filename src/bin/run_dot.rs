@@ -44,6 +44,8 @@ Run state (execution log only):
 
   --timeout SECS  Maximum run time in seconds; on timeout exit with 124.
 
+After a run, a one-line summary is printed: Nodes: N, Success: S, Failed: F, Duration: D.
+
 Examples:
   run_dot examples/workflows/pre-push.dot
   run_dot --run-dir .attractor_run examples/workflows/pre-push.dot
@@ -81,7 +83,6 @@ struct Args {
   /// Maximum run time in seconds. If exceeded, exit with 124.
   #[arg(long, value_name = "SECS")]
   timeout: Option<u64>,
-
 
   /// Print a short summary of the last run from an execution log (outcome, step count, duration). Uses --run-dir or default stage dir. Does not run the pipeline.
   #[arg(long = "summary", default_value_t = false)]
@@ -275,6 +276,16 @@ async fn main() {
     println!("Pipeline already completed (execution log). Nothing to resume.");
   } else {
     println!("Pipeline completed.");
+  }
+  if let Some(ref s) = r.run_summary {
+    let duration = s
+      .duration_secs()
+      .map(|secs| format!("{}s", secs))
+      .unwrap_or_else(|| "?".to_string());
+    println!(
+      "  Nodes: {}, Success: {}, Failed: {}, Duration: {}",
+      s.nodes_run, s.success_count, s.failed_count, duration
+    );
   }
   println!("  Status: {:?}", r.last_outcome.status);
   println!("  Notes: {:?}", r.last_outcome.notes);

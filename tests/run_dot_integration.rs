@@ -129,6 +129,64 @@ fn run_dot_succeeds_with_minimal_start_exit_dot() {
   assert!(stdout.contains("Success") || stdout.contains("completed"));
 }
 
+/// After a normal run, stdout includes a run summary line: Nodes, Success, Failed, Duration.
+#[test]
+fn run_dot_prints_run_summary_after_pipeline() {
+  let dir = tempfile::tempdir().expect("temp dir");
+  let path = dir.path().join("minimal.dot");
+  std::fs::write(
+    &path,
+    r#"digraph G {
+  graph [goal="summary"]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  start -> exit
+}"#,
+  )
+  .expect("write dot");
+
+  let path_str = path.to_str().expect("path");
+  let out = run_run_dot(&[path_str]);
+  assert!(
+    out.status.success(),
+    "stderr: {} stdout: {}",
+    String::from_utf8_lossy(&out.stderr),
+    String::from_utf8_lossy(&out.stdout)
+  );
+  let stdout = String::from_utf8_lossy(&out.stdout);
+  assert!(
+    stdout.contains("Nodes:"),
+    "stdout should contain run summary 'Nodes:': {}",
+    stdout
+  );
+  assert!(
+    stdout.contains("Success:"),
+    "stdout should contain run summary 'Success:': {}",
+    stdout
+  );
+  assert!(
+    stdout.contains("Failed:"),
+    "stdout should contain run summary 'Failed:': {}",
+    stdout
+  );
+  assert!(
+    stdout.contains("Duration:"),
+    "stdout should contain run summary 'Duration:': {}",
+    stdout
+  );
+  // Minimal start->exit: 2 nodes (start, exit), all success, 0 failed
+  assert!(
+    stdout.contains("Nodes: 2") || stdout.contains("Nodes:2"),
+    "minimal graph has 2 completed nodes: {}",
+    stdout
+  );
+  assert!(
+    stdout.contains("Failed: 0") || stdout.contains("Failed:0"),
+    "minimal success path has 0 failed: {}",
+    stdout
+  );
+}
+
 #[test]
 fn run_dot_execution_log_cli_writes_log_file() {
   let dir = tempfile::tempdir().expect("temp dir");
@@ -517,7 +575,13 @@ async fn execution_log_path_writes_execution_log_json() {
   assert_eq!(log["goal"], "exec log test");
   assert_eq!(log["final_status"], "success");
   assert!(log["steps"].as_array().is_some(), "steps may be empty");
-  assert!(log["completed_nodes"].as_array().map(|a| !a.is_empty()).unwrap_or(false), "completed run should have completed_nodes");
+  assert!(
+    log["completed_nodes"]
+      .as_array()
+      .map(|a| !a.is_empty())
+      .unwrap_or(false),
+    "completed run should have completed_nodes"
+  );
 }
 
 /// Runs a pre-push-shaped workflow (same topology as pre-push.dot) with quick exec commands
