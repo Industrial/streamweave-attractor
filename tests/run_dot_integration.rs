@@ -41,6 +41,64 @@ fn run_dot_exits_1_for_missing_file() {
 }
 
 #[test]
+fn run_dot_dry_run_valid_dot_exits_0() {
+  let dir = tempfile::tempdir().expect("temp dir");
+  let path = dir.path().join("minimal.dot");
+  std::fs::write(
+    &path,
+    r#"digraph G {
+  graph [goal="test"]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  start -> exit
+}"#,
+  )
+  .expect("write dot");
+  let path_str = path.to_str().expect("path");
+  let out = run_run_dot(&["--dry-run", path_str]);
+  assert!(
+    out.status.success(),
+    "stderr: {} stdout: {}",
+    String::from_utf8_lossy(&out.stderr),
+    String::from_utf8_lossy(&out.stdout)
+  );
+  let stdout = String::from_utf8_lossy(&out.stdout);
+  assert!(
+    stdout.contains("Dry-run: parse and validate OK."),
+    "stdout: {}",
+    stdout
+  );
+}
+
+#[test]
+fn run_dot_dry_run_missing_file_exits_1() {
+  let out = run_run_dot(&["--dry-run", "/nonexistent/path.dot"]);
+  assert!(!out.status.success());
+  let stderr = String::from_utf8_lossy(&out.stderr);
+  assert!(
+    stderr.contains("Error") || stderr.contains("error") || stderr.contains("reading"),
+    "stderr: {}",
+    stderr
+  );
+}
+
+#[test]
+fn run_dot_dry_run_invalid_dot_exits_1() {
+  let dir = tempfile::tempdir().expect("temp dir");
+  let path = dir.path().join("invalid.dot");
+  std::fs::write(&path, "not a valid digraph").expect("write");
+  let path_str = path.to_str().expect("path");
+  let out = run_run_dot(&["--dry-run", path_str]);
+  assert!(!out.status.success());
+  let stderr = String::from_utf8_lossy(&out.stderr);
+  assert!(
+    stderr.contains("Error") || stderr.contains("error") || stderr.contains("parsing") || stderr.contains("DOT"),
+    "stderr: {}",
+    stderr
+  );
+}
+
+#[test]
 fn run_dot_succeeds_with_minimal_start_exit_dot() {
   let dir = tempfile::tempdir().expect("temp dir");
   let path = dir.path().join("minimal.dot");
