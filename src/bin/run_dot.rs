@@ -18,6 +18,7 @@ use std::path::PathBuf;
 use std::process;
 use streamweave_attractor::{
   DEFAULT_STAGE_DIR, RunOptions, dot_parser, execution_log_io, run_compiled_graph,
+  validate_attractor_graph,
 };
 use tracing::info;
 use tracing_subscriber::{EnvFilter, fmt::format::FmtSpan};
@@ -66,6 +67,10 @@ struct Args {
   /// Write execution log to PATH (default: <stage_dir>/execution.log.json). Overrides ATTRACTOR_EXECUTION_LOG.
   #[arg(long = "execution-log", value_name = "PATH", num_args = 0..=1)]
   execution_log: Option<Option<PathBuf>>,
+
+  /// Parse and validate the workflow file only; do not run the pipeline.
+  #[arg(long = "dry-run", default_value_t = false)]
+  dry_run: bool,
 
   /// Path to the .dot workflow file
   #[arg(value_name = "path-to-dot-file")]
@@ -130,6 +135,19 @@ async fn main() {
       process::exit(1);
     }
   };
+
+  if args.dry_run {
+    match validate_attractor_graph(&ast) {
+      Ok(()) => {
+        println!("Dry-run: parse and validate OK.");
+        process::exit(0);
+      }
+      Err(e) => {
+        eprintln!("Dry-run validation failed: {}", e);
+        process::exit(1);
+      }
+    }
+  }
 
   let (resume_state, resume_already_completed) =
     args.resume.as_ref().map_or((None, false), |dir| {
