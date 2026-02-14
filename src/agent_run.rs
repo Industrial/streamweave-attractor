@@ -4,7 +4,7 @@
 use crate::types::NodeOutcome;
 use std::collections::HashMap;
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::process::Command;
 use tracing::instrument;
@@ -108,7 +108,7 @@ pub(crate) fn run_agent(
   match Command::new(bin)
     .args(args)
     .stdin(std::process::Stdio::piped())
-    .stdout(std::process::Stdio::inherit())
+    .stdout(std::process::Stdio::piped())
     .stderr(std::process::Stdio::inherit())
     .spawn()
   {
@@ -117,8 +117,18 @@ pub(crate) fn run_agent(
         let _ = stdin.write_all(prompt.as_bytes());
         let _ = stdin.write_all(b"\n");
       }
+      let mut stdout = String::new();
+      if let Some(mut out) = child.stdout.take() {
+        let _ = std::io::Read::read_to_string(&mut out, &mut stdout);
+      }
       match child.wait() {
         Ok(status) => {
+          let stdout_trim = stdout.trim();
+          if !stdout_trim.is_empty() {
+            if let Ok(outcome) = parse_agent_json_response(stdout_trim) {
+              return outcome;
+            }
+          }
           let from_file = read_outcome_file(stage_dir);
           let use_file_fail =
             status.success() && from_file.as_ref().is_some_and(|(o, _)| o == &Some(false));
