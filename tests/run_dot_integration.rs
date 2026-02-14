@@ -913,6 +913,56 @@ async fn codergen_json_response_success_path() {
   assert!(r.completed_nodes.contains(&"fix".to_string()));
 }
 
+/// CodergenNode with agent that outputs JSON outcome=partial_success: parsed and routed to out port (same as success).
+#[tokio::test]
+async fn codergen_json_response_partial_success_path() {
+  let stage_dir = tempfile::tempdir().expect("temp stage dir");
+  let json_path = stage_dir.path().join("out.json");
+  std::fs::write(
+    &json_path,
+    r#"{"outcome":"partial_success","context_updates":{"key":"value"}}"#,
+  )
+  .expect("write json");
+  let dot = r#"
+    digraph TddJsonPartialSuccess {
+      graph [goal="codergen JSON partial_success"]
+      start [shape=Mdiamond]
+      exit [shape=Msquare]
+      fix [label="Fix"]
+      start -> fix
+      fix -> exit
+    }
+  "#;
+  let ast = streamweave_attractor::dot_parser::parse_dot(dot).expect("parse dot");
+  let agent_cmd = format!("cat {}", json_path.display());
+  let result = tokio::time::timeout(
+    std::time::Duration::from_secs(3),
+    streamweave_attractor::run_compiled_graph(
+      &ast,
+      streamweave_attractor::RunOptions {
+        run_dir: None,
+        resume_state: None,
+        resume_already_completed: false,
+        agent_cmd: Some(agent_cmd),
+        stage_dir: Some(stage_dir.path().to_path_buf()),
+        execution_log_path: None,
+      },
+    ),
+  )
+  .await;
+  assert!(result.is_ok(), "graph must complete");
+  let r = result.unwrap().expect("run_compiled_graph");
+  assert!(
+    matches!(
+      r.last_outcome.status,
+      streamweave_attractor::types::OutcomeStatus::Success
+    ),
+    "expected success when agent outputs outcome:partial_success JSON, got {:?}",
+    r.last_outcome.status
+  );
+  assert!(r.completed_nodes.contains(&"fix".to_string()));
+}
+
 /// CodergenNode with agent that outputs JSON outcome=fail: parsed and routed to error port.
 #[tokio::test]
 async fn codergen_json_response_fail_path() {

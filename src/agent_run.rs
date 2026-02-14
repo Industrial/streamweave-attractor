@@ -85,10 +85,11 @@ pub(crate) fn run_agent(
       match child.wait() {
         Ok(status) => {
           let stdout_trim = stdout.trim();
-          if !stdout_trim.is_empty()
-            && let Ok(outcome) = parse_agent_json_response(stdout_trim)
-          {
-            return outcome;
+          if !stdout_trim.is_empty() {
+            tracing::info!(response = %stdout_trim, "codergen LLM response");
+            if let Ok(outcome) = parse_agent_json_response(stdout_trim) {
+              return outcome;
+            }
           }
           if status.success() {
             NodeOutcome::success("agent completed")
