@@ -1,0 +1,30 @@
+digraph AIFeaturePlan {
+  graph [
+    goal="AI-driven feature planning: explore ideas, create beads tasks for the feature, then exit (no implementation)",
+    label="AI Feature Plan: explore → create beads tasks → exit"
+  ]
+  rankdir=LR
+
+  start [shape=Mdiamond, label="Start"]
+  exit [shape=Msquare, label="Exit"]
+
+  explore_ideas [
+    shape=box,
+    type=codergen,
+    label="Explore ideas (AI)",
+    prompt="Explore new ideas for the project. Suggest a concrete feature to implement, outline implementation steps, and propose a feature branch name (e.g. feature/add-X). Output your plan. The pipeline will then create beads tasks for this plan and exit—no implementation yet."
+  ]
+
+  create_beads_tasks [
+    shape=box,
+    type=codergen,
+    label="Create beads tasks for feature",
+    prompt="From the exploration plan above, create beads tasks that fully capture the feature work. For each logical unit (e.g. implement X, add tests for X, update docs), run: devenv shell -- bd create \"Title\" -t task -p 2 --json (or -t feature for main feature). Break into small, dependency-aware tasks; use bd dep add to link blockers. After creating all tasks, exit 0."
+  ]
+
+  start -> explore_ideas
+  explore_ideas -> create_beads_tasks [label="success", condition="outcome=success"]
+  explore_ideas -> exit [label="failure", condition="outcome=fail"]
+  create_beads_tasks -> exit [label="success", condition="outcome=success"]
+  create_beads_tasks -> exit [label="failure", condition="outcome=fail"]
+}
