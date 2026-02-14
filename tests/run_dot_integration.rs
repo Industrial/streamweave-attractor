@@ -393,6 +393,40 @@ fn run_dot_execution_log_cli_overrides_env() {
   );
 }
 
+/// run_dot --timeout 1 with a workflow that sleeps must exit with 124 and log timeout.
+#[test]
+fn run_dot_timeout_exits_124() {
+  let dir = tempfile::tempdir().expect("temp dir");
+  let path = dir.path().join("sleep.dot");
+  // Exec that sleeps long enough to hit a 1s timeout (Unix).
+  std::fs::write(
+    &path,
+    r#"digraph G {
+  graph [goal="timeout test"]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  slow [type=exec, command="sleep 10"]
+  start -> slow -> exit
+}"#,
+  )
+  .expect("write dot");
+  let path_str = path.to_str().expect("path");
+  let out = run_run_dot(&["--timeout", "1", path_str]);
+  assert!(
+    !out.status.success(),
+    "run_dot with --timeout 1 and sleeping workflow should not succeed; stderr: {}",
+    String::from_utf8_lossy(&out.stderr)
+  );
+  let code = out.status.code();
+  assert_eq!(code, Some(124), "expected exit code 124 on timeout; stderr: {}", String::from_utf8_lossy(&out.stderr));
+  let stderr = String::from_utf8_lossy(&out.stderr);
+  assert!(
+    stderr.contains("timed out") || stderr.contains("timeout"),
+    "stderr should mention timeout; stderr: {}",
+    stderr
+  );
+}
+
 /// When execution_log_path is set, runner writes execution.log.json on completion (success path).
 #[tokio::test]
 async fn execution_log_path_writes_execution_log_json() {

@@ -29,7 +29,7 @@ The authoritative Attractor specs live in the upstream repo:
 devenv shell -- cargo run --bin run_dot -- examples/workflows/pre-push.dot
 ```
 
-Options (see `run_dot --help` for full usage): **`--agent-cmd`**, **`--stage-dir`** (default: `.attractor`), **`--run-dir`**, **`--resume`**, **`--dry-run`** (validate workflow file only, do not run). Run state is persisted only via the execution log. Use **`--run-dir DIR`** with **`--execution-log`** to write `DIR/execution.log.json`, and **`--resume DIR`** to resume from `DIR/execution.log.json` with the same .dot file.
+Options (see `run_dot --help` for full usage): **`--agent-cmd`**, **`--stage-dir`** (default: `.attractor`), **`--run-dir`**, **`--resume`**, **`--dry-run`** (validate workflow file only, do not run), **`--timeout SECS`** (maximum run time in seconds; on timeout exit with 124). Run state is persisted only via the execution log. Use **`--run-dir DIR`** with **`--execution-log`** to write `DIR/execution.log.json`, and **`--resume DIR`** to resume from `DIR/execution.log.json` with the same .dot file.
 
 **Environment variables:**
 

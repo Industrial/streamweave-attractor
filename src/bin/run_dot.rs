@@ -16,8 +16,9 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::process;
+use std::time::Duration;
 use streamweave_attractor::{
-  DEFAULT_STAGE_DIR, RunOptions, dot_parser, execution_log_io, run_compiled_graph,
+  AttractorResult, DEFAULT_STAGE_DIR, RunOptions, dot_parser, execution_log_io, run_compiled_graph,
   validate_attractor_graph,
 };
 use tracing::info;
@@ -40,12 +41,15 @@ Run state (execution log only):
   --run-dir DIR   Run directory; with --execution-log, log is written to DIR/execution.log.json.
   --resume DIR    Resume from DIR/execution.log.json (same .dot file).
 
+  --timeout SECS  Maximum run time in seconds; on timeout exit with 124.
+
 Examples:
   run_dot examples/workflows/pre-push.dot
   run_dot --run-dir .attractor_run examples/workflows/pre-push.dot
   run_dot --resume .attractor_run examples/workflows/pre-push.dot
   run_dot --stage-dir /tmp/stage examples/workflows/pre-push.dot
-  run_dot --execution-log /tmp/execution.log.json examples/workflows/pre-push.dot"#
+  run_dot --execution-log /tmp/execution.log.json examples/workflows/pre-push.dot
+  run_dot --timeout 300 examples/workflows/pre-push.dot"#
 )]
 struct Args {
   /// Command for agent/codergen nodes (e.g. cursor-agent). Overridden by ATTRACTOR_AGENT_CMD if set.
@@ -71,6 +75,10 @@ struct Args {
   /// Parse and validate the workflow file only; do not run the pipeline.
   #[arg(long = "dry-run", default_value_t = false)]
   dry_run: bool,
+
+  /// Maximum run time in seconds. If exceeded, exit with 124.
+  #[arg(long, value_name = "SECS")]
+  timeout: Option<u64>,
 
   /// Path to the .dot workflow file
   #[arg(value_name = "path-to-dot-file")]
@@ -192,13 +200,32 @@ async fn main() {
     execution_log_path,
   };
 
-  let r = match run_compiled_graph(&ast, options).await {
-    Ok(res) => res,
-    Err(e) => {
-      eprintln!("Pipeline error: {}", e);
-      process::exit(1);
+  let run_future = run_compiled_graph(&ast, options);
+  let run_result: Result<AttractorResult, String> = match args.timeout {
+    Some(secs) => {
+      let duration = Duration::from_secs(secs);
+      match tokio::time::timeout(duration, run_future).await {
+        Ok(Ok(res)) => Ok(res),
+        Ok(Err(e)) => {
+          eprintln!("Pipeline error: {}", e);
+          process::exit(1);
+        }
+        Err(_) => {
+          eprintln!("Pipeline run timed out after {} seconds.", secs);
+          process::exit(124);
+        }
+      }
     }
+    None => match run_future.await {
+      Ok(res) => Ok(res),
+      Err(e) => {
+        eprintln!("Pipeline error: {}", e);
+        process::exit(1);
+      }
+    },
   };
+
+  let r = run_result.expect("pipeline error and timeout paths exit above");
 
   info!(status = ?r.last_outcome.status, nodes = ?r.completed_nodes, "pipeline completed");
   if r.already_completed {
