@@ -28,6 +28,18 @@ fn condition_is_outcome_error(cond: Option<&str>) -> bool {
     .unwrap_or(false)
 }
 
+/// Validates an AttractorGraph (start/exit present, exec nodes have command). Does not build the graph.
+#[instrument(level = "trace", skip(ast))]
+pub fn validate_attractor_graph(ast: &AttractorGraph) -> Result<(), String> {
+  validate_graph::validate(ast)?;
+  for (id, n) in &ast.nodes {
+    if n.handler_type.as_deref() == Some("exec") && n.command.is_none() {
+      return Err(format!("exec node '{}' requires a command attribute", id));
+    }
+  }
+  Ok(())
+}
+
 /// Compiles an AttractorGraph (AST) to a StreamWeave Graph.
 ///
 /// - Start/exit: IdentityNode (pass-through)
@@ -44,14 +56,7 @@ pub fn compile_attractor_graph(
   stage_dir: Option<&Path>,
 ) -> Result<streamweave::graph::Graph, String> {
   info!("compiling AttractorGraph to StreamWeave graph");
-  validate_graph::validate(ast)?;
-
-  // DSL rule §2.2: reject exec nodes without command
-  for (id, n) in &ast.nodes {
-    if n.handler_type.as_deref() == Some("exec") && n.command.is_none() {
-      return Err(format!("exec node '{}' requires a command attribute", id));
-    }
-  }
+  validate_attractor_graph(ast)?;
 
   let start_id = ast
     .find_start()
