@@ -53,11 +53,8 @@ pub(crate) fn wrap_prompt_for_json_response(prompt: &str) -> String {
   format!("{}{}", PREFIX, prompt)
 }
 
-/// Max length per context value when formatting for prompt (avoids token explosion).
-const CONTEXT_VALUE_MAX_LEN: usize = 8000;
-
 /// Formats RunContext for inclusion in an agent prompt. Returns empty string if context is empty.
-/// Keys are sorted for stable ordering. Long values are truncated.
+/// Keys are sorted for stable ordering. Values are included in full (no truncation).
 pub(crate) fn format_context_for_prompt(context: &RunContext) -> String {
   if context.is_empty() {
     return String::new();
@@ -68,11 +65,6 @@ pub(crate) fn format_context_for_prompt(context: &RunContext) -> String {
     .into_iter()
     .map(|k| {
       let v = context.get(k).map(String::as_str).unwrap_or("");
-      let v = if v.len() > CONTEXT_VALUE_MAX_LEN {
-        format!("{}... [truncated, total {} chars]", &v[..CONTEXT_VALUE_MAX_LEN], v.len())
-      } else {
-        v.to_string()
-      };
       format!("{}:
 {}", k, v)
     })
