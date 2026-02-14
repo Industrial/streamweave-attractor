@@ -107,7 +107,8 @@ impl Node for CodergenNode {
             }
             Some(cmd) => {
               let cmd = cmd.clone();
-              let p = agent_run::wrap_prompt_for_json_response(&prompt);
+              let prompt_with_context = agent_run::build_prompt_with_context(&prompt, &context);
+              let p = agent_run::wrap_prompt_for_json_response(&prompt_with_context);
               let dir = stage_dir.clone();
               tokio::task::spawn_blocking(move || agent_run::run_agent(&cmd, &p, dir.as_deref()))
                 .await

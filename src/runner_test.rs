@@ -1,6 +1,41 @@
 //! Tests for `runner`.
 
-use crate::agent_run::{parse_agent_json_response, run_agent};
+use crate::agent_run::{
+  build_prompt_with_context, format_context_for_prompt, parse_agent_json_response, run_agent,
+};
+use std::collections::HashMap;
+
+#[test]
+fn format_context_for_prompt_empty() {
+  let ctx: HashMap<String, String> = HashMap::new();
+  assert_eq!(format_context_for_prompt(&ctx), "");
+}
+
+#[test]
+fn format_context_for_prompt_includes_keys_sorted() {
+  let mut ctx: HashMap<String, String> = HashMap::new();
+  ctx.insert("b".to_string(), "B".to_string());
+  ctx.insert("a".to_string(), "A".to_string());
+  let out = format_context_for_prompt(&ctx);
+  assert!(out.starts_with("Context from previous steps:"));
+  assert!(out.find("a:\nA").unwrap_or(0) < out.find("b:\nB").unwrap_or(0));
+}
+
+#[test]
+fn build_prompt_with_context_empty_context_returns_static() {
+  let ctx: HashMap<String, String> = HashMap::new();
+  assert_eq!(build_prompt_with_context("Do X.", &ctx), "Do X.");
+}
+
+#[test]
+fn build_prompt_with_context_prepends_context_block() {
+  let mut ctx: HashMap<String, String> = HashMap::new();
+  ctx.insert("task".to_string(), "Implement Y.".to_string());
+  let out = build_prompt_with_context("Do it.", &ctx);
+  assert!(out.starts_with("Context from previous steps:"));
+  assert!(out.contains("Do it."));
+  assert!(out.contains("Implement Y."));
+}
 
 #[test]
 fn parse_agent_json_response_success() {

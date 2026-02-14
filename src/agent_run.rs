@@ -1,7 +1,8 @@
 //! Agent invocation: run the agent command (agent_cmd option) with prompt as stdin; outcome from JSON on stdout or exit code.
 //! Shared by runner and CodergenNode.
+//! Supports injecting RunContext into prompts so codergen nodes can pass data to each other.
 
-use crate::types::NodeOutcome;
+use crate::types::{NodeOutcome, RunContext};
 use std::collections::HashMap;
 use std::io::Write;
 use std::process::Command;
@@ -50,6 +51,50 @@ pub(crate) fn parse_agent_json_response(stdout: &str) -> Result<NodeOutcome, Str
 pub(crate) fn wrap_prompt_for_json_response(prompt: &str) -> String {
   const PREFIX: &str = "You must respond with only a single JSON object. Use keys: \"outcome\" (value \"success\" or \"fail\") and \"context_updates\" (object of string key-value pairs). No other output.\n\n---\n\n";
   format!("{}{}", PREFIX, prompt)
+}
+
+/// Max length per context value when formatting for prompt (avoids token explosion).
+const CONTEXT_VALUE_MAX_LEN: usize = 8000;
+
+/// Formats RunContext for inclusion in an agent prompt. Returns empty string if context is empty.
+/// Keys are sorted for stable ordering. Long values are truncated.
+pub(crate) fn format_context_for_prompt(context: &RunContext) -> String {
+  if context.is_empty() {
+    return String::new();
+  }
+  let mut keys: Vec<&String> = context.keys().collect();
+  keys.sort();
+  let lines: Vec<String> = keys
+    .into_iter()
+    .map(|k| {
+      let v = context.get(k).map(String::as_str).unwrap_or("");
+      let v = if v.len() > CONTEXT_VALUE_MAX_LEN {
+        format!("{}... [truncated, total {} chars]", &v[..CONTEXT_VALUE_MAX_LEN], v.len())
+      } else {
+        v.to_string()
+      };
+      format!("{}:
+{}", k, v)
+    })
+    .collect();
+  format!("Context from previous steps:
+
+{}
+", lines.join("
+---
+
+"))
+}
+
+/// Builds the prompt to send to the agent: when context is non-empty, prepends a "Context from previous steps" block
+/// so downstream codergen nodes receive data from upstream nodes. Works for arbitrary graphs.
+pub(crate) fn build_prompt_with_context(static_prompt: &str, context: &RunContext) -> String {
+  let block = format_context_for_prompt(context);
+  if block.is_empty() {
+    static_prompt.to_string()
+  } else {
+    format!("{}{}", block, static_prompt)
+  }
 }
 
 /// Runs the agent command with prompt as stdin; returns NodeOutcome from JSON on stdout or from exit code.

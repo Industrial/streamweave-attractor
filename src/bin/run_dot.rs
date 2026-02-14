@@ -115,7 +115,10 @@ async fn main() {
   let execution_log_path = args
     .execution_log
     .map(|opt| opt.unwrap_or(default_execution_log_path))
-    .or(execution_log_from_env);
+    .or(execution_log_from_env)
+    .or_else(|| {
+      args.resume.as_ref().map(|d| d.join(execution_log_io::EXECUTION_LOG_FILENAME))
+    });
 
   info!(agent_cmd = ?agent_cmd, stage_dir = %stage_dir.display(), run_dir = %run_dir.display(), resume = args.resume.is_some(), execution_log_path = ?execution_log_path, "options (env or flags)");
 
