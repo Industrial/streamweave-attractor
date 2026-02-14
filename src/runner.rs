@@ -66,6 +66,17 @@ pub struct RunOptions<'a> {
   pub stage_dir: Option<std::path::PathBuf>,
   /// If set, execution steps are recorded and written to this path as execution.log.json (on success and failure).
   pub execution_log_path: Option<std::path::PathBuf>,
+  /// When set, overrides the graph's default_max_nodes (execution loop iteration cap). Used by run_dot --max-nodes.
+  pub max_nodes_override: Option<u32>,
+}
+
+/// Returns a graph with default_max_nodes overridden when `max_nodes_override` is Some.
+fn apply_max_nodes_override(ast: &AttractorGraph, max_nodes_override: Option<u32>) -> AttractorGraph {
+  let mut graph = ast.clone();
+  if let Some(n) = max_nodes_override {
+    graph.default_max_nodes = n;
+  }
+  graph
 }
 
 /// Writes execution.log.json to the given path (on both success and failure).
@@ -120,27 +131,32 @@ pub async fn run_compiled_graph(
             });
           }
           let resume_state = from_log.resume_state;
+          let graph = apply_max_nodes_override(ast, options.max_nodes_override);
           (
             log.started_at.clone(),
             log.goal.clone(),
-            create_initial_state_from_resume_state(ast.clone(), &resume_state, Some(log.steps)),
+            create_initial_state_from_resume_state(graph, &resume_state, Some(log.steps)),
           )
         } else {
+          let graph = apply_max_nodes_override(ast, options.max_nodes_override);
           (
             chrono::Utc::now().to_rfc3339(),
             ast.goal.clone(),
-            create_initial_state(ast.clone(), Some(vec![])),
+            create_initial_state(graph, Some(vec![])),
           )
         }
       }
-      Err(_) => (
-        chrono::Utc::now().to_rfc3339(),
-        ast.goal.clone(),
-        match &options.resume_state {
-          Some(st) => create_initial_state_from_resume_state(ast.clone(), st, Some(vec![])),
-          None => create_initial_state(ast.clone(), Some(vec![])),
-        },
-      ),
+      Err(_) => {
+        let graph = apply_max_nodes_override(ast, options.max_nodes_override);
+        (
+          chrono::Utc::now().to_rfc3339(),
+          ast.goal.clone(),
+          match &options.resume_state {
+            Some(st) => create_initial_state_from_resume_state(graph, st, Some(vec![])),
+            None => create_initial_state(graph, Some(vec![])),
+          },
+        )
+      }
     };
 
     let mut after_step = |st: &crate::types::ExecutionState| {

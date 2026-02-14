@@ -30,7 +30,7 @@ fn graph(nodes: Vec<AttractorNode>) -> AttractorGraph {
     goal: "test".to_string(),
     nodes: nodes_map,
     edges: vec![],
-    default_max_retry: 50,
+    default_max_nodes: 50,
   }
 }
 

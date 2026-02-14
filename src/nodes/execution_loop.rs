@@ -57,7 +57,7 @@ pub(crate) fn run_execution_loop_once(
   state: &mut ExecutionState,
   mut after_step: AfterStepCallback<'_>,
 ) -> RunLoopResult {
-  let max_iter = 1000;
+  let max_iter = state.graph.default_max_nodes;
   let mut iter = 0;
   let mut last_outcome;
 

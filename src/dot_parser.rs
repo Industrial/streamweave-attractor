@@ -28,7 +28,7 @@ pub fn parse_dot(source: &str) -> Result<AttractorGraph, String> {
     goal: String::new(),
     nodes: HashMap::new(),
     edges: Vec::new(),
-    default_max_retry: 50,
+    default_max_nodes: 50,
   };
 
   let mut remaining = rest.trim();
@@ -132,19 +132,19 @@ fn parse_statement<'a>(mut s: &'a str, graph: &mut AttractorGraph) -> Result<&'a
   Ok(rest.trim_start().trim_start_matches(';'))
 }
 
-/// Applies graph-level attributes (goal, default_max_retry) to an AttractorGraph.
+/// Applies graph-level attributes (goal, default_max_nodes) to an AttractorGraph.
 #[instrument(level = "trace", skip(attrs, graph))]
 pub(crate) fn apply_graph_attrs(attrs: &[(String, String)], graph: &mut AttractorGraph) {
   for (k, v) in attrs {
     if k == "goal" {
       graph.goal = v.clone();
-    } else if k == "default_max_retry" {
-      graph.default_max_retry = v.parse().unwrap_or(50);
+    } else if k == "default_max_nodes" {
+      graph.default_max_nodes = v.parse().unwrap_or(50);
     }
   }
 }
 
-/// Parses `graph [...]` attributes (e.g. goal, default_max_retry) and updates `graph`.
+/// Parses `graph [...]` attributes (e.g. goal, default_max_nodes) and updates `graph`.
 #[instrument(level = "trace", skip(graph))]
 fn parse_graph_attrs<'a>(mut s: &'a str, graph: &mut AttractorGraph) -> Result<&'a str, String> {
   s = s["graph".len()..].trim_start();

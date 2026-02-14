@@ -486,6 +486,40 @@ fn run_dot_timeout_exits_124() {
   );
 }
 
+/// run_dot --max-nodes 1 with --execution-log caps the execution loop at 1 iteration; pipeline with start -> step -> exit exceeds that and exits with "Max iterations exceeded".
+#[test]
+fn run_dot_max_nodes_1_caps_iterations() {
+  let dir = tempfile::tempdir().expect("temp dir");
+  let path = dir.path().join("two_steps.dot");
+  let log_path = dir.path().join("execution.log.json");
+  std::fs::write(
+    &path,
+    r#"digraph G {
+  graph [goal="max-nodes test"]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  step [type=exec, command="true"]
+  start -> step -> exit
+}"#,
+  )
+  .expect("write dot");
+  let path_str = path.to_str().expect("path");
+  let log_path_str = log_path.to_str().expect("log path");
+  let out = run_run_dot(&["--max-nodes", "1", "--execution-log", log_path_str, path_str]);
+  assert!(
+    !out.status.success(),
+    "run_dot with --max-nodes 1 and two-step graph should hit iteration cap; stdout: {} stderr: {}",
+    String::from_utf8_lossy(&out.stdout),
+    String::from_utf8_lossy(&out.stderr)
+  );
+  let stderr = String::from_utf8_lossy(&out.stderr);
+  assert!(
+    stderr.contains("Max iterations exceeded") || stderr.contains("Pipeline error"),
+    "stderr should mention max iterations or pipeline error; stderr: {}",
+    stderr
+  );
+}
+
 /// When execution_log_path is set, runner writes execution.log.json on completion (success path).
 #[tokio::test]
 async fn execution_log_path_writes_execution_log_json() {
@@ -509,6 +543,7 @@ async fn execution_log_path_writes_execution_log_json() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: Some(log_path.clone()),
+      max_nodes_override: None,
     },
   )
   .await
@@ -554,6 +589,7 @@ async fn pre_push_dot_via_run_compiled_graph() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: None,
+      max_nodes_override: None,
     },
   )
   .await
@@ -592,6 +628,7 @@ async fn test_out_error_dot_error_path_then_fix_to_exit() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: None,
+      max_nodes_override: None,
     },
   )
   .await
@@ -634,6 +671,7 @@ async fn run_dir_writes_execution_log() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: Some(log_path.clone()),
+      max_nodes_override: None,
     },
   )
   .await
@@ -688,6 +726,7 @@ async fn resume_from_execution_log_completes() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: Some(log_path.clone()),
+      max_nodes_override: None,
     },
   )
   .await
@@ -709,6 +748,7 @@ async fn resume_from_execution_log_completes() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: Some(log_path),
+      max_nodes_override: None,
     },
   )
   .await
@@ -783,6 +823,7 @@ async fn resume_from_partial_log() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: Some(log_path),
+      max_nodes_override: None,
     },
   )
   .await
@@ -821,6 +862,7 @@ async fn resume_from_completed_log_returns_already_completed() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: Some(log_path.clone()),
+      max_nodes_override: None,
     },
   )
   .await
@@ -845,6 +887,7 @@ async fn resume_from_completed_log_returns_already_completed() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: Some(log_path),
+      max_nodes_override: None,
     },
   )
   .await
@@ -897,6 +940,7 @@ async fn tdd_codergen_error_path_graph_completes_within_timeout() {
         agent_cmd: None,
         stage_dir: None,
         execution_log_path: None,
+        max_nodes_override: None,
       },
     ),
   )
@@ -942,6 +986,7 @@ async fn tdd_codergen_success_path_graph_completes_within_timeout() {
         agent_cmd: Some("true".to_string()),
         stage_dir: Some(stage_dir.path().to_path_buf()),
         execution_log_path: None,
+        max_nodes_override: None,
       },
     ),
   )
@@ -989,6 +1034,7 @@ async fn codergen_json_response_success_path() {
         agent_cmd: Some(agent_cmd),
         stage_dir: Some(stage_dir.path().to_path_buf()),
         execution_log_path: None,
+        max_nodes_override: None,
       },
     ),
   )
@@ -1039,6 +1085,7 @@ async fn codergen_json_response_partial_success_path() {
         agent_cmd: Some(agent_cmd),
         stage_dir: Some(stage_dir.path().to_path_buf()),
         execution_log_path: None,
+        max_nodes_override: None,
       },
     ),
   )
@@ -1086,6 +1133,7 @@ async fn codergen_json_response_fail_path() {
         agent_cmd: Some(agent_cmd),
         stage_dir: Some(stage_dir.path().to_path_buf()),
         execution_log_path: None,
+        max_nodes_override: None,
       },
     ),
   )
@@ -1130,6 +1178,7 @@ async fn tdd_exec_error_path_graph_completes_within_timeout() {
         agent_cmd: None,
         stage_dir: None,
         execution_log_path: None,
+        max_nodes_override: None,
       },
     ),
   )
@@ -1174,6 +1223,7 @@ async fn tdd_cyclic_exec_error_path_graph_completes_within_timeout() {
         agent_cmd: None,
         stage_dir: None,
         execution_log_path: None,
+        max_nodes_override: None,
       },
     ),
   )
@@ -1211,6 +1261,7 @@ async fn tdd_exec_success_path_graph_completes_within_timeout() {
         agent_cmd: None,
         stage_dir: None,
         execution_log_path: None,
+        max_nodes_override: None,
       },
     ),
   )
@@ -1254,6 +1305,7 @@ async fn tdd_cyclic_codergen_error_path_graph_completes_within_timeout() {
         agent_cmd: None,
         stage_dir: None,
         execution_log_path: None,
+        max_nodes_override: None,
       },
     ),
   )

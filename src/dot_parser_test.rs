@@ -8,17 +8,17 @@ use crate::types::AttractorGraph;
 use std::collections::HashMap;
 
 #[test]
-fn parse_default_max_retry() {
+fn parse_default_max_nodes() {
   let dot = r#"
     digraph G {
-      graph [default_max_retry=100]
+      graph [default_max_nodes=100]
       start [shape=Mdiamond]
       exit [shape=Msquare]
       start -> exit
     }
   "#;
   let g = parse_dot(dot).unwrap();
-  assert_eq!(g.default_max_retry, 100);
+  assert_eq!(g.default_max_nodes, 100);
 }
 
 #[test]
@@ -258,22 +258,22 @@ fn resolve_handler_from_shape_maps_shapes() {
 }
 
 #[test]
-fn apply_graph_attrs_sets_goal_and_max_retry() {
+fn apply_graph_attrs_sets_goal_and_max_nodes() {
   let mut g = AttractorGraph {
     goal: String::new(),
     nodes: HashMap::new(),
     edges: vec![],
-    default_max_retry: 50,
+    default_max_nodes: 50,
   };
   apply_graph_attrs(
     &[
       ("goal".to_string(), "test".to_string()),
-      ("default_max_retry".to_string(), "100".to_string()),
+      ("default_max_nodes".to_string(), "100".to_string()),
     ],
     &mut g,
   );
   assert_eq!(g.goal, "test");
-  assert_eq!(g.default_max_retry, 100);
+  assert_eq!(g.default_max_nodes, 100);
 }
 
 #[test]

@@ -78,7 +78,7 @@ async fn node_execute_err_node_not_found() {
     goal: "test".to_string(),
     nodes,
     edges: vec![],
-    default_max_retry: 50,
+    default_max_nodes: 50,
   };
   let mut context = HashMap::new();
   context.insert("goal".to_string(), "test".to_string());
@@ -187,7 +187,7 @@ fn run_execution_loop_once_returns_err_when_node_not_found() {
     goal: "test".to_string(),
     nodes,
     edges: vec![],
-    default_max_retry: 50,
+    default_max_nodes: 50,
   };
   let mut context = HashMap::new();
   context.insert("goal".to_string(), "test".to_string());

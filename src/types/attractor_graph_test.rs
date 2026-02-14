@@ -24,7 +24,7 @@ fn graph_with_nodes(nodes: Vec<AttractorNode>, edges: Vec<AttractorEdge>) -> Att
     goal: "test".to_string(),
     nodes: nodes_map,
     edges,
-    default_max_retry: 50,
+    default_max_nodes: 50,
   }
 }
 

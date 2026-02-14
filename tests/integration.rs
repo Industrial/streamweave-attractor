@@ -136,6 +136,7 @@ async fn integration_lib_minimal_succeeds() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: None,
+      max_nodes_override: None,
     },
   )
   .await
@@ -161,6 +162,7 @@ async fn integration_lib_test_success_only_succeeds() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: None,
+      max_nodes_override: None,
     },
   )
   .await
@@ -182,6 +184,7 @@ async fn integration_lib_test_out_error_succeeds() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: None,
+      max_nodes_override: None,
     },
   )
   .await
@@ -208,6 +211,7 @@ async fn integration_lib_pre_push_exec_only_succeeds() {
         agent_cmd: None,
         stage_dir: None,
         execution_log_path: Some(log_path),
+        max_nodes_override: None,
       },
     ),
   )
@@ -232,6 +236,7 @@ async fn integration_lib_exec_fail_exit_returns_failure() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: None,
+      max_nodes_override: None,
     },
   )
   .await
@@ -259,6 +264,7 @@ async fn integration_lib_two_runs_without_resume_both_run_fully() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: Some(log_path.clone()),
+      max_nodes_override: None,
     },
   )
   .await
@@ -287,6 +293,7 @@ async fn integration_lib_two_runs_without_resume_both_run_fully() {
       agent_cmd: None,
       stage_dir: None,
       execution_log_path: Some(log_path.clone()),
+      max_nodes_override: None,
     },
   )
   .await
