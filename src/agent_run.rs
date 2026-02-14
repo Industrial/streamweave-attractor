@@ -65,17 +65,25 @@ pub(crate) fn format_context_for_prompt(context: &RunContext) -> String {
     .into_iter()
     .map(|k| {
       let v = context.get(k).map(String::as_str).unwrap_or("");
-      format!("{}:
-{}", k, v)
+      format!(
+        "{}:
+{}",
+        k, v
+      )
     })
     .collect();
-  format!("Context from previous steps:
+  format!(
+    "Context from previous steps:
 
 {}
-", lines.join("
+",
+    lines.join(
+      "
 ---
 
-"))
+"
+    )
+  )
 }
 
 /// Builds the prompt to send to the agent: when context is non-empty, prepends a "Context from previous steps" block
