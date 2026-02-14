@@ -54,6 +54,12 @@ pub(crate) fn parse_agent_json_response(stdout: &str) -> Result<NodeOutcome, Str
   Ok(outcome)
 }
 
+/// Wraps the graph prompt with JSON guiderails: agent must respond with only a JSON object.
+/// Schema: { "outcome": "success"|"fail", "context_updates": { ... } }. No other text.
+pub(crate) fn wrap_prompt_for_json_response(prompt: &str) -> String {
+  const PREFIX: &str = "You must respond with only a single JSON object. Use keys: \"outcome\" (value \"success\" or \"fail\") and \"context_updates\" (object of string key-value pairs). No other output.\n\n---\n\n";
+  format!("{}{}", PREFIX, prompt)
+}
 
 /// Reads outcome.json and returns (outcome from file if present, context_updates).
 /// outcome: None = no file or no "outcome" field; Some(true) = success; Some(false) = fail/error.
