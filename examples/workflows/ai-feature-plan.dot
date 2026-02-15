@@ -1,7 +1,7 @@
 digraph AIFeaturePlan {
   graph [
-    goal="AI-driven feature planning: explore ideas, create beads tasks for the feature, then exit (no implementation)",
-    label="AI Feature Plan: explore → create beads tasks → exit"
+    goal="AI-driven feature planning: explore ideas, create beads epic with subtasks for the feature, then exit (no implementation)",
+    label="AI Feature Plan: explore → create beads epic + tasks → exit"
   ]
   rankdir=LR
 
@@ -18,8 +18,8 @@ digraph AIFeaturePlan {
   create_beads_tasks [
     shape=box,
     type=codergen,
-    label="Create beads tasks for feature",
-    prompt="From the exploration plan above, create beads tasks that fully capture the feature work. For each logical unit (e.g. implement X, add tests for X, update docs), run: devenv shell -- bd create \"Title\" -t task -p 2 --json (or -t feature for main feature). Break into small, dependency-aware tasks; use bd dep add to link blockers. After creating all tasks, exit 0."
+    label="Create beads epic and subtasks",
+    prompt="From the exploration plan above, create a beads epic with subtasks. (1) First create the epic: devenv shell -- bd create \"Feature name\" -t epic -p 2 --json. Capture the returned ID. (2) For each logical unit (implement X, add tests, update docs), create a subtask: devenv shell -- bd create \"Title\" -t task -p 2 --parent <epic-id> --json. Use bd dep add to link blockers between subtasks. After creating the epic and all subtasks, exit 0."
   ]
 
   start -> explore_ideas
