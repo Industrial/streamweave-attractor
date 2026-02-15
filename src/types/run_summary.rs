@@ -2,8 +2,8 @@
 
 use serde::Serialize;
 
-use super::execution_log::ExecutionLog;
 use super::OutcomeStatus;
+use super::execution_log::ExecutionLog;
 
 /// Summary of a single pipeline run for display after completion.
 #[derive(Debug, Clone)]
@@ -98,27 +98,24 @@ pub fn run_summary_output_from_log(log: &ExecutionLog) -> RunSummaryOutput {
     "success" => "success",
     _ => "fail",
   };
-  let (success_count, failed_count) = log
-    .steps
-    .iter()
-    .fold((0_usize, 0_usize), |(ok, err), step| {
-      if matches!(
-        step.outcome.status,
-        OutcomeStatus::Success | OutcomeStatus::PartialSuccess | OutcomeStatus::Retry
-      ) {
-        (ok + 1, err)
-      } else if step.outcome.status == OutcomeStatus::Error {
-        (ok, err + 1)
-      } else {
-        (ok, err)
-      }
-    });
+  let (success_count, failed_count) =
+    log
+      .steps
+      .iter()
+      .fold((0_usize, 0_usize), |(ok, err), step| {
+        if matches!(
+          step.outcome.status,
+          OutcomeStatus::Success | OutcomeStatus::PartialSuccess | OutcomeStatus::Retry
+        ) {
+          (ok + 1, err)
+        } else if step.outcome.status == OutcomeStatus::Error {
+          (ok, err + 1)
+        } else {
+          (ok, err)
+        }
+      });
   let nodes_run = log.steps.len();
-  let finished_at = log
-    .finished_at
-    .as_deref()
-    .unwrap_or("")
-    .to_string();
+  let finished_at = log.finished_at.as_deref().unwrap_or("").to_string();
   let duration_secs = log
     .started_at
     .chars()

@@ -161,7 +161,10 @@ async fn main() {
     let outcome = &log.final_status;
     if args.json {
       let out = run_summary_output_from_log(&log);
-      println!("{}", serde_json::to_string(&out).expect("RunSummaryOutput serialization"));
+      println!(
+        "{}",
+        serde_json::to_string(&out).expect("RunSummaryOutput serialization")
+      );
       process::exit(if outcome == "success" { 0 } else { 1 });
     }
     let step_count = log.steps.len();
@@ -320,7 +323,10 @@ async fn main() {
         duration_secs: None,
       }
     };
-    println!("{}", serde_json::to_string(&out).expect("RunSummaryOutput serialization"));
+    println!(
+      "{}",
+      serde_json::to_string(&out).expect("RunSummaryOutput serialization")
+    );
     process::exit(if out.outcome == "success" { 0 } else { 1 });
   }
 

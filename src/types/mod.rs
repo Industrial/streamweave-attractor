@@ -42,7 +42,7 @@ pub use graph_payload::GraphPayload;
 pub use node_outcome::NodeOutcome;
 pub use outcome_status::OutcomeStatus;
 pub use resume_state::ResumeState;
-pub use run_summary::{run_summary_output_from_log, RunSummary, RunSummaryOutput};
+pub use run_summary::{RunSummary, RunSummaryOutput, run_summary_output_from_log};
 
 /// Key-value context shared across the pipeline run.
 pub type RunContext = HashMap<String, String>;
